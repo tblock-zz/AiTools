@@ -11,10 +11,9 @@ import wave
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 from chatterbox.tts_turbo import ChatterboxTurboTTS
 import torch
-import torchaudio as ta
+import soundfile as sf
 import pyaudio
 import time
-import keyboard
 import numpy as np
 import math
 # ------------------------------------------------------------------------------
@@ -136,12 +135,59 @@ def displayLevelMeter(rmsValue, maxRms=32767.0, barLength=40):
   sys.stdout.write(f"\rPegel: [{bar}] {rmsValue:6.1f}")
   sys.stdout.flush()
 # ------------------------------------------------------------------------------
+def makeShiftDetector():
+  """Plattformabhängige Erkennung einer Taste (Shift).
+
+  Liefert ein Tupel (waitForKey, isKeyDown, cleanup):
+    waitForKey() -> blockiert, bis Shift gedrückt wird
+    isKeyDown()  -> True, solange Shift gedrückt gehalten wird
+    cleanup()    - stopped den Tasten-Listener (Linux)
+
+  Windows: nutzt das 'keyboard'-Paket (unverändert, wie ursprünglich).
+  Linux:   nutzt pynput (X11-Backend), da das 'keyboard'-Paket dort
+           Lesezugriff auf /dev/input (Gruppe 'input') bräuchte, den
+           der Benutzer normalerweise nicht hat.
+  """
+  if sys.platform.startswith("win"):
+    import keyboard as _kb
+    return (_kb.wait, lambda: _kb.is_pressed("shift"), lambda: None)
+
+  # Linux (und analog macOS): pynput, liest Tasten über den X-Server.
+  import pynput.keyboard as _k
+  shiftKeys = {_k.Key.shift, _k.Key.shift_l, _k.Key.shift_r}
+  state = {"down": False}
+
+  def on_press(key):
+    if key in shiftKeys:
+      state["down"] = True
+  def on_release(key):
+    if key in shiftKeys:
+      state["down"] = False
+
+  listener = _k.Listener(on_press=on_press, on_release=on_release)
+  listener.daemon = True
+  listener.start()
+  listener.wait()  # Listener muss bereit sein, bevor wir auf Shift warten
+
+  def isKeyDown():
+    return state["down"]
+  def waitForKey():
+    while not state["down"]:
+      time.sleep(0.05)
+  def cleanup():
+    try:
+      listener.stop()
+    except Exception:
+      pass
+  return (waitForKey, isKeyDown, cleanup)
+# ------------------------------------------------------------------------------
 def recordAudio(filename, chunkSize=1024, sampleFormat=pyaudio.paInt16, channelCount=1, samplingRate=44100):
+  waitForKey, isKeyDown, cleanup = makeShiftDetector()
   pAudio = pyaudio.PyAudio()
   audioStream = None
   try:
     print("Halte die SHIFT-Taste gedrückt, um die Aufnahme zu starten...")
-    keyboard.wait('shift')
+    waitForKey()
     print("Aufnahme läuft... (Lasse SHIFT los zum Beenden)")
     audioStream = pAudio.open(
       format=sampleFormat,
@@ -151,7 +197,7 @@ def recordAudio(filename, chunkSize=1024, sampleFormat=pyaudio.paInt16, channelC
       input=True
     )
     audioFrames = []
-    while keyboard.is_pressed('shift'):
+    while isKeyDown():
       audioData = audioStream.read(chunkSize)
       audioFrames.append(audioData)
       rmsValue = calculateRms(audioData)
@@ -159,6 +205,7 @@ def recordAudio(filename, chunkSize=1024, sampleFormat=pyaudio.paInt16, channelC
     print("\n")
     saveWavFile(filename, audioFrames, pAudio, sampleFormat, channelCount, samplingRate)
   finally:
+    cleanup()
     if audioStream is not None:
       audioStream.stop_stream()
       audioStream.close()
@@ -197,7 +244,7 @@ def runMain():
     print("Fehler: Bitte geben Sie Text mit -t oder eine Datei mit -f an.")
     print("Nutzen Sie -h oder --help für weitere Informationen.")
     sys.exit(1)
-  deviceType = "cuda"
+  deviceType = "cuda" if torch.cuda.is_available() else "cpu"
   pathWavMyVoice = args.wav if args.wav else pathlib.Path(getCurrentWorkingDirectory()) / "recordedSample.wav"
   audioData = []
   chunks = splitTextIntoChunks(textForVoiceGeneration)
@@ -210,7 +257,8 @@ def runMain():
       audioData.append(audioWavChunk)
   # concatenate all audio chunk wav files into one final output wav file
   combinedWaveform = torch.cat(audioData, dim=1)
-  ta.save("audioGenerated.wav", combinedWaveform, multilingualModel.sr)
+  # torchaudio.save ist in 2.10 deprecated/entfernt → soundfile (in beiden requirements)
+  sf.write("audioGenerated.wav", combinedWaveform.squeeze(0).cpu().numpy(), multilingualModel.sr)
 # ------------------------------------------------------------------------------
 if __name__ == "__main__":
   runMain()

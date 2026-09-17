@@ -2,7 +2,7 @@
 
 Dieses Skript ermöglicht die Generierung von hochwertiger deutscher Sprachausgabe aus Text oder Textdateien unter Verwendung von `Chatterbox Multilingual TTS`. Es unterstützt Voice Cloning durch eine bereitgestellte Referenz-WAV-Datei. 
 
-*Note: Es wurde bisher nur auf Windows 11 getestet.*
+*Note: `run.sh` ist zur Installation/Start unter Linux und `run.ps1` unter Windows 11 gedacht.*
 
 ## Funktionen
 
@@ -15,22 +15,71 @@ Dieses Skript ermöglicht die Generierung von hochwertiger deutscher Sprachausga
 
 ## Voraussetzungen
 
-Installieren sie [chatterbox](https://huggingface.co/ResembleAI/chatterbox-turbo). Ich musste leider für meine 3090 chatterbox manuell installieren. Siehe auch https://huggingface.co/ResembleAI/chatterbox/discussions/10.
+Es gibt je ein Start-/Installationsskript pro Plattform, welche die virtuelle Umgebung `.venv` bei Bedarf erstellen, die Abhängigkeiten installieren und das Hauptskript ausführen:
 
-Am besten erstellen sie ein python environment mit 
+| Plattform | Skript | Requirements |
+| :--- | :--- | :--- |
+| **Windows 11** (x86_64) | `run.ps1` | `requirements.txt` (NV CUDA 12.1 getestet) |
+| **Linux** (z. B. Ubuntu, NVIDIA DGX Spark) | `run.sh` | `requirementsLinux.txt` (NV CUDA 12.8 / aarch64) |
+
+- **Erster Lauf:** `.venv` wird erstellt und alle Abhängigkeiten installiert. Danach: *Führe das Skript erneut aus*, um den Start einzuleiten.
+- **Spätere Läufe:** Die vorhandene Umgebung wird verwendet und `generateGermanVoiceOutput.py` direkt ausgeführt.
+
+### Windows 11
+
+**Voraussetzungen**
+- Python **3.10 oder 3.11** (3.12/3.13 funktionieren nicht, weil `numpy==1.25.2` unter Windows nur bis cp311 gebaut ist)
+- NVIDIA-Treiber mit CUDA 12.1-Support für die GPU-Beschleunigung
+- Für die Mikrofonaufnahme (`--record`): `keyboard` benötigt Administratorrechte
+- `git` muss im PATH verfügbar sein (weil `chatterbox` direkt aus dem GitHub-Repository installiert wird)
+
+**Starten (PowerShell)**
+```powershell
+# 1. Lauf: installiert venv und Abhängigkeiten
+.\run.ps1
+# 2. Lauf: führt das Skript aus
+.\run.ps1 -t "Hallo, dies ist ein Test." -w meineStimme.wav
+```
+
+> Hinweis: Je nach PowerShell-Security-Policy muss die Ausführung von Skripten erlaubt sein (`Set-ExecutionPolicy` bzw. `bypass`):
+> `powershell -ExecutionPolicy Bypass -File .\run.ps1 -t "Hallo"`.
+> Wenn der Administratorrechte-Hinweis beim `--record`-Modus stört, einfach die PowerShell als Administrator starten.
+
+### Linux
+
+Bevor die Installation läuft, werden folgende System-Pakete benötigt (einmalig):
 
 ```bash
+sudo apt update && sudo apt install -y python3-dev portaudio19-dev libsndfile1
+```
+
+```bash
+# 1. Lauf: installiert venv und Abhängigkeiten
+./run.sh
+# 2. Lauf: führt das Skript aus
+./run.sh -t "Hallo, dies ist ein Test der Sprachausgabe." -w meineStimme.wav
+```
+
+Eine funktionierende CUDA-Umgebung für die GPU-Beschleunigung wird empfohlen.
+
+### Manuelle Einrichtung (beide Plattformen)
+
+```bash
+# Windows
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install --upgrade pip
+pip install -r requirements.txt          # oder requirementsLinux.txt
+python generateGermanVoiceOutput.py -t "Hallo" -w meineStimme.wav
+```
+
+```bash
+# Linux
 python3 -m venv .venv
-.venv\Scripts\Activate.ps1
+source .venv/bin/activate
+pip install -r requirementsLinux.txt
+python generateGermanVoiceOutput.py -t "Hallo" -w meineStimme.wav
 ```
-
-Stellen Sie sicher, dass die benötigten Bibliotheken installiert sind:
-
-```bash
-pip install -r requirements.txt
-```
-
-Zudem wird eine funktionierende CUDA-Umgebung für die GPU-Beschleunigung empfohlen.
 
 ## Verwendung
 
@@ -57,18 +106,33 @@ Das flüssige visuelle Feedback sorgt für eine professionelle Kontrolle der Ein
 ### Beispiele
 
 **Direkter Text:**
+```powershell
+# Windows
+.\run.ps1 -t "Hallo, dies ist ein Test der Sprachausgabe." -w meineStimme.wav
+```
 ```bash
-python generateGermanVoiceOutput.py -t "Hallo, dies ist ein Test der Sprachausgabe." -w meineStimme.wav
+# Linux
+./run.sh -t "Hallo, dies ist ein Test der Sprachausgabe." -w meineStimme.wav
 ```
 
 **Text aus einer Datei:**
+```powershell
+# Windows
+.\run.ps1 -f skript.txt -w Pfad\zu\meiner\audioDatei.wav
+```
 ```bash
-python generateGermanVoiceOutput.py -f skript.txt -w Pfad\zu\meiner\audioDatei.wav
+# Linux
+./run.sh -f skript.txt -w Pfad/zu/meiner/audioDatei.wav
 ```
 
 **Aufnahme einer neuen Sprachvorlage:**
+```powershell
+# Windows
+.\run.ps1 --record
+```
 ```bash
-python generateGermanVoiceOutput.py --record
+# Linux
+./run.sh --record
 ```
 
 ## Funktionsweise
@@ -87,7 +151,7 @@ Das Skript nutzt das `ChatterboxMultilingualTTS` Modell. Es ist standardmäßig 
 Für jeden Text-Chunk generiert das Modell eine Audio-Sequenz. Dabei dient eine externe WAV-Datei (entweder eine vorhandene oder eine frisch mit `--record` aufgenommene) als "Audio Prompt". Das Modell extrahiert die Charakteristika dieser Stimme und wendet sie auf den generierten Text an.
 
 ### 4. Merging und Speicherung
-Die einzelnen Audio-Fragmente (Tensors) werden mittels `torch.cat` nahtlos aneinandergefügt. Das finale Ergebnis wird mit `torchaudio.save` als `audioGenerated.wav` gespeichert.
+Die einzelnen Audio-Fragmente (Tensors) werden mittels `torch.cat` nahtlos aneinandergefügt. Das finale Ergebnis wird mit `soundfile` (`sf.write`) als `audioGenerated.wav` gespeichert.
 
 ## Architektur-Ablauf
 
@@ -106,12 +170,14 @@ graph TD
 - **TTS-Engine:** `Chatterbox Multilingual TTS` (HuggingFace: `ResembleAI/chatterbox-turbo`).
 - **Hardware-Nutzung:** Optimiert für NVIDIA GPUs via `torch` und `CUDA`.
 - **Audio-Input:** `pyaudio` ermöglicht die direkte Aufnahme vom Mikrofon.
-- **Steuerung:** Die `keyboard`-Bibliothek erlaubt eine intuitive Steuerung der Aufnahme (Shift-Taste).
+- **Steuerung:** Die `keyboard`-Bibliothek erlaubt eine intuitive Steuerung der Aufnahme (Shift-Taste) auf Windows (dort Administratorrechte nötig). Auf Linux/macOS übernimmt dafür `pynput` die Tasten-Erkennung.
 - **Pegelmessung:** `numpy` berechnet den RMS-Wert (Root Mean Square) für die Echtzeit-Pegelanzeige.
 
 ## Dateistruktur
 
 - **`generateGermanVoiceOutput.py`**: Das Hauptskript für Aufnahme und Generierung.
+- **`run.sh`**: Startskript (nur Linux) – erstellt bei Bedarf `.venv`, installiert `requirementsLinux.txt` und startet das Hauptskript.
+- **`run.ps1`**: Startskript (nur Windows 11) – erstellt bei Bedarf `.venv`, installiert `requirements.txt` und startet das Hauptskript.
 - **`recordedSample.wav`**: Standard-Zieldatei für Mikrofonaufnahmen.
 - **`audioGenerated.wav`**: Das final generierte Sprach-Audio.
 - **`test.txt`**: (Optional) Beispielhafte Eingabedatei für längere Texte.
