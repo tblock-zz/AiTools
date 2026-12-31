@@ -13,7 +13,9 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 - [x] `DEVICE = "auto"` wählt CUDA oder CPU (vorher fest `cuda`)
 - [x] Audio geht als float32 im Speicher an die Engine, ohne temporäre WAV-Datei
 - [x] `src/tinyAsrEngine.py`: ctypes-Anbindung an die C-Schnittstelle von TinyASR
-- [x] `src/setupTinyAsr.py`: baut den festgelegten Commit und legt alles in `tinyasr/` ab (von Git ignoriert)
+- [x] `src/setupTinyAsr.py`: nimmt unter Windows die fertige DLL aus `bin/`, baut sonst den festgelegten Commit, lädt die
+      Modelle und legt alles in `tinyasr/` ab (von Git ignoriert)
+- [x] Fertige `tinyasr.dll` in `bin/windows-x64/`, Herkunft und Bauanleitung in `bin/README.md`
 - [x] Automatische Spracherkennung mit `tinylid`, Voreinstellung `TINYASR_LANGUAGES = ["de", "en"]`
 - [x] README ergänzt, Anleitung in `INSTALL_TINYASR.md`
 
@@ -26,15 +28,15 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 | Spracherkennung de/en mit 1 deutschen und 4 englischen Aufnahmen (3 bis 17 s) | alle richtig |
 | Stille, falsche Sprache, unbekannte `ENGINE` | verhält sich richtig |
 | Whisper: Gerätewahl und Audioformat | nur mit Attrappen geprüft |
-| Wine 9 mit Windows-Python 3.13: DLL, Spracherkennung, Hotkey, Tippen | läuft (Aufnahmen statt Mikrofon) |
-| Echtes Windows: Installation, Bau mit den C++ Build Tools, Mikrofon | **nicht geprüft** |
+| Wine 9 mit Windows-Python 3.13: Setup, fertige DLL, Spracherkennung, Hotkey, Tippen | läuft (Aufnahmen statt Mikrofon) |
+| Echtes Windows: Installation, Mikrofon, `setupTinyAsr.py --build` | **nicht geprüft** |
 
 ## Offen
 
 ### Zuerst
 - [ ] Klären, ob lokal eine neuere, nicht gepushte `speechToText.py` existiert. Die README beschrieb schon vor
       diesem Branch automatische GPU-Wahl, Audio im Speicher und `turbo`, der Code auf GitHub aber nicht.
-- [ ] `INSTALL_TINYASR.md` unter Windows 11 durchspielen, vor allem den Bau von `tinyasr.dll`.
+- [ ] `INSTALL_TINYASR.md` unter Windows 11 durchspielen.
 - [ ] Mit echtem Mikrofon diktieren, mit beiden Engines. Testsätze:
       1. „Können wir das Treffen bitte auf Donnerstag um halb drei verschieben?“
       2. „Bitte erstelle einen neuen Branch und öffne danach einen Pull Request.“ (englische Begriffe)
@@ -56,8 +58,8 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 
 ### Ideen (nicht beauftragt, vorher abstimmen)
 - [ ] TinyASR auch in `assistent` anbieten. Dort läuft Whisper `base` (21,5 % Fehlerrate laut Hersteller).
-- [ ] Rust überflüssig machen: entweder eigene fertige Bibliotheken bereitstellen oder auf das Python-Paket
-      [aioasr](https://pypi.org/project/aioasr/) umsteigen. Es bringt TinyASR fertig für Windows, Linux und macOS mit und
+- [ ] Statt der eigenen Anbindung das Python-Paket
+      [aioasr](https://pypi.org/project/aioasr/) nutzen. Es bringt TinyASR fertig für Windows, Linux und macOS mit und
       lädt Modelle selbst. Stand 31.12.2026 ist es wenige Tage alt, Beta und ein Einzelprojekt. Vorher klären: Audio
       direkt aus dem Speicher möglich? Sprachen auf de/en einschränkbar?
 - [ ] PyTorch und Whisper nicht installieren, wenn nur TinyASR genutzt wird.
@@ -66,13 +68,12 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 
 - **Dateiformat:** Die Python-, Markdown- und PowerShell-Dateien nutzen CRLF, `run.sh` muss LF behalten.
   `requirements.txt` ist UTF-16. Einrückung in Python: 2 Leerzeichen, Namen in camelCase.
-- **TinyASR aktualisieren:** `COMMIT` in `setupTinyAsr.py` ändern. Ändert sich dabei die API-Version, die Signaturen
+- **TinyASR aktualisieren:** `COMMIT` in `setupTinyAsr.py` ändern und die DLL nach `bin/README.md` neu bauen. Ändert sich dabei die API-Version, die Signaturen
   mit `include/tinyasr.h` abgleichen und `API_VERSION` in `tinyAsrEngine.py` anpassen.
 - **Sprache:** TinyASR braucht pro Lauf genau eine Sprache, `tinylid` nennt sie nur. Das Paket wählt `findPack()` anhand
   des Dateinamens (`fr-de.tzf`), alle Pakete werden beim Start geladen.
 - **Audio:** TinyASR und `tinylid` brauchen 16 kHz, mono, float32 in [-1, 1].
-- **Wine-Test:** Die DLL wurde unter Linux gebaut (Rust-Ziel `x86_64-pc-windows-gnu` mit `mingw-w64`) und braucht nur
-  Windows-Systembibliotheken. `numpy` 2.4.2 stürzt unter Wine 9 ab (`crealf` fehlt), 2.1.0 läuft. Mit US-Tastatur macht
+- **Wine-Test:** `numpy` 2.4.2 stürzt unter Wine 9 ab (`crealf` fehlt), 2.1.0 läuft. Mit US-Tastatur macht
   Wine aus „ö“ ein „o“, weil sein `VkKeyScanW` die falsche Taste meldet.
 - **Schnelltest ohne Mikrofon** (in `src`, Pfad zu Python je nach System):
   `../.venv/bin/python -c "from tinyAsrEngine import TinyAsrEngine; TinyAsrEngine(); print('OK')"`

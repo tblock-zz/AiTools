@@ -153,7 +153,7 @@ I am using an ASUS Ascent DX10, so Blackwell architecture. Therefore I have curr
 
    Step-by-step instructions in German, including Rust: [INSTALL_TINYASR.md](INSTALL_TINYASR.md). Open tasks: [TODO.md](TODO.md).
 
-   TinyASR must be built once. This requires `git` and [Rust](https://rustup.rs), on Windows also the Visual Studio C++ Build Tools. Run from the repository root:
+   TinyASR must be set up once. On Windows x64 a prebuilt library from `bin/` is used. On other systems it is built from source, which requires `git` and [Rust](https://rustup.rs) 1.87+. Run from the repository root:
 
    ```powershell
    .venv\Scripts\python src\setupTinyAsr.py

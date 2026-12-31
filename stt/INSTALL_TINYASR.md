@@ -3,10 +3,11 @@
 Diese Anleitung richtet das Diktier-Tool mit TinyASR ein, also der Spracherkennung, die nur die CPU braucht.
 Für Whisper ist nichts davon nötig, dafür reicht die [README](README.md).
 
-> **Stand:** Der Bau von TinyASR wurde unter Linux getestet. Das Tool selbst lief mit Windows-Python und einer
-> Windows-DLL unter Wine. Die Installationsschritte sind unter echtem Windows noch nicht getestet.
+> **Stand:** Unter Linux getestet. Das TinyASR-Setup und das Tool liefen auch mit Windows-Python unter Wine, unter
+> echtem Windows ist die Anleitung noch nicht getestet.
 
-Du brauchst: Internetzugang und einige GB freien Speicherplatz (die C++ Build Tools und PyTorch sind groß).
+Du brauchst: Internetzugang und einige GB freien Speicherplatz (vor allem für PyTorch).
+**Unter Windows brauchst du kein Rust**, die fertige `tinyasr.dll` liegt in `bin/`.
 
 ## Windows 11
 
@@ -28,35 +29,7 @@ winget install --id Python.Python.3.13 -e
 winget install --id Git.Git -e
 ```
 
-### 2. Visual Studio C++ Build Tools installieren
-
-Rust braucht unter Windows den Linker von Microsoft:
-
-```powershell
-winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-```
-
-Alternativ von Hand: <https://visualstudio.microsoft.com/visual-cpp-build-tools/> herunterladen und im
-Installer **„Desktopentwicklung mit C++“** ankreuzen.
-
-### 3. Rust installieren
-
-```powershell
-winget install --id Rustlang.Rustup -e
-```
-
-Alternativ `rustup-init.exe` von <https://rustup.rs> starten und die Vorgaben bestätigen.
-
-**Danach PowerShell schließen und neu öffnen**, sonst wird `cargo` nicht gefunden. Dann prüfen:
-
-```powershell
-rustup default stable
-cargo --version
-```
-
-Nötig ist Version 1.87 oder neuer. Ist sie älter: `rustup update stable`.
-
-### 4. Projekt holen
+### 2. Projekt holen
 
 ```powershell
 git clone https://github.com/tblock-zz/AiTools.git
@@ -68,7 +41,7 @@ cd stt
 Der `git switch` entfällt, sobald der Branch in `master` übernommen ist.
 Hast du das Projekt schon, reichen `git fetch` und `git switch claude/stt-tinyasr`.
 
-### 5. TinyASR auswählen
+### 3. TinyASR auswählen
 
 In `src\speechToText.py` oben ändern:
 
@@ -78,7 +51,7 @@ ENGINE = "tinyasr"
 
 Das vor dem ersten Start tun, sonst lädt das Programm erst das mehrere GB große Whisper-Modell.
 
-### 6. Python-Pakete installieren
+### 4. Python-Pakete installieren
 
 ```powershell
 .\src\run.ps1
@@ -89,16 +62,16 @@ Das Skript legt `.venv` an, installiert die Pakete und startet dann das Programm
 
 Blockiert PowerShell das Skript, vorher `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` eingeben.
 
-### 7. TinyASR bauen
+### 5. TinyASR einrichten
 
 ```powershell
 .venv\Scripts\python src\setupTinyAsr.py
 ```
 
-Am Ende steht „TinyASR ist eingerichtet“. Im Ordner `tinyasr` liegen dann `tinyasr.dll`,
+Das lädt etwa 75 MB. Am Ende steht „TinyASR ist eingerichtet“. Im Ordner `tinyasr` liegen dann `tinyasr.dll`,
 `fr-de.tzf` (Deutsch), `en-ru-uk.tzf` (Englisch), `tinylid.bin` (Spracherkennung) und `silero_vad.onnx`.
 
-### 8. Prüfen und starten
+### 6. Prüfen und starten
 
 ```powershell
 cd src
@@ -149,7 +122,7 @@ cd stt
 
 4. In `src/speechToText.py` `ENGINE = "tinyasr"` setzen.
 5. `bash ./src/run.sh` ausführen. Es installiert die Pakete und endet beim ersten Mal mit „TinyASR ist nicht eingerichtet“.
-6. TinyASR bauen, prüfen und starten:
+6. TinyASR bauen (dauert etwa eine halbe Minute oder länger), prüfen und starten:
 
 ```bash
 .venv/bin/python src/setupTinyAsr.py
@@ -159,19 +132,36 @@ bash ./src/run.sh
 
 Unter Wayland können globale Tastenkürzel eingeschränkt sein.
 
+## Unter Windows selbst bauen (nur bei Bedarf)
+
+Nötig ist das nur, wenn du die mitgelieferte DLL nicht benutzen willst oder Windows auf ARM hast.
+
+```powershell
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install --id Rustlang.Rustup -e
+```
+
+PowerShell schließen und neu öffnen, dann im Ordner `stt`:
+
+```powershell
+rustup default stable
+cargo --version          # 1.87 oder neuer
+.venv\Scripts\python src\setupTinyAsr.py --build de en
+```
+
 ## Wenn etwas nicht klappt
 
 | Meldung | Lösung |
 |---|---|
-| `'cargo' wurde nicht gefunden` | Terminal neu öffnen. Hilft das nicht, Rust erneut installieren (Schritt 3). |
+| `'cargo' wurde nicht gefunden` | Terminal neu öffnen. Hilft das nicht, Rust erneut installieren. |
 | `'git' wurde nicht gefunden` | Git installieren und Terminal neu öffnen. |
-| `linker 'link.exe' not found` | Die C++ Build Tools fehlen (Schritt 2). |
+| `linker 'link.exe' not found` | Die C++ Build Tools fehlen, siehe „Unter Windows selbst bauen“. |
 | `edition2024 is required` oder ähnlich | Rust ist zu alt: `rustup update stable`. |
-| `TinyASR ist nicht eingerichtet` | `setupTinyAsr.py` ausführen (Schritt 7). |
+| `TinyASR ist nicht eingerichtet` | `setupTinyAsr.py` ausführen (Windows: Schritt 5). |
+| `Fehlgeschlagen: <urlopen error …>` | Internetverbindung oder Proxy prüfen und `setupTinyAsr.py` erneut ausführen. |
 | `TinyASR-Version … statt 10` | `setupTinyAsr.py` erneut ausführen. |
 | `es fehlt: Sprachpaket für …` | `setupTinyAsr.py` mit allen gewünschten Sprachen ausführen, siehe „Sprachen einstellen“. |
 | Falsche Sprache erkannt | Nur die Sprachen eintragen, die du wirklich sprichst, oder nur eine: `["de"]`. |
 | `Fehler im Mikrofon-Thread` | Mikrofon anschließen. Unter Windows: Einstellungen > Datenschutz und Sicherheit > Mikrofon, Zugriff für Desktop-Apps erlauben. |
 
-**Zurück zu Whisper:** `ENGINE = "whisper"` setzen. Rust und die C++ Build Tools werden nur zum Bauen gebraucht und
-können danach wieder deinstalliert werden.
+**Zurück zu Whisper:** `ENGINE = "whisper"` setzen.
