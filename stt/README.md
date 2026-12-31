@@ -150,6 +150,8 @@ I am using an ASUS Ascent DX10, so Blackwell architecture. Therefore I have curr
    - **`whisper`**: Best accuracy, recommended with an NVIDIA GPU. `DEVICE = "auto"` uses CUDA when available and otherwise the CPU.
    - **`tinyasr`**: [TinyASR](https://github.com/dkaraush/tinyasr) runs on the CPU only, with a model of about 35 MB and about 100 MB RAM. Recommended without a GPU. It recognizes one language per run (`TINYASR_LANGUAGE`, `"de"` or `"fr"`); the model does not include English, so English terms may be recognized less reliably.
 
+   Step-by-step instructions in German, including Rust: [INSTALL_TINYASR.md](INSTALL_TINYASR.md). Open tasks: [TODO.md](TODO.md).
+
    TinyASR must be built once. This requires `git` and [Rust](https://rustup.rs), on Windows also the Visual Studio C++ Build Tools. Run from the repository root:
 
    ```powershell
