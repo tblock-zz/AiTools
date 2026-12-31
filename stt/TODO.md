@@ -14,6 +14,7 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 - [x] Audio geht als float32 im Speicher an die Engine, ohne temporäre WAV-Datei
 - [x] `src/tinyAsrEngine.py`: ctypes-Anbindung an die C-Schnittstelle von TinyASR
 - [x] `src/setupTinyAsr.py`: baut den festgelegten Commit und legt alles in `tinyasr/` ab (von Git ignoriert)
+- [x] Automatische Spracherkennung mit `tinylid`, Voreinstellung `TINYASR_LANGUAGES = ["de", "en"]`
 - [x] README ergänzt, Anleitung in `INSTALL_TINYASR.md`
 
 ## Was geprüft ist
@@ -22,6 +23,7 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 |---|---|
 | Setup unter Linux x86_64 | läuft |
 | TinyASR über `processAudio` mit einer echten deutschen Aufnahme (2,8 s) | Text richtig |
+| Spracherkennung de/en mit 1 deutschen und 4 englischen Aufnahmen (3 bis 17 s) | alle richtig |
 | Stille, falsche Sprache, unbekannte `ENGINE` | verhält sich richtig |
 | Whisper: Gerätewahl und Audioformat | nur mit Attrappen geprüft |
 | Windows, echtes Mikrofon, echte Tastatureingabe | **nicht geprüft** |
@@ -39,13 +41,19 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
 ### Danach
 - [ ] README und Code angleichen: Die README nennt `turbo` als eingestelltes Modell, im Code steht `large-v3`.
 - [ ] Sprachbefehl angleichen: Die README nennt „neue Zeile“, der Code reagiert nur auf „Kommando neue Zeile“.
+- [ ] `MIN_PROBABILITY` (0.5) in `tinyAsrEngine.py` mit eigenen Aufnahmen prüfen. Bei englischen Ausschnitten unter
+      etwa 2 s war `tinylid` oft unsicher, dann wird die Hauptsprache benutzt.
 - [ ] Unbenutztes `COMPUTE_TYPE` in `speechToText.py` entfernen.
-- [ ] Englische Fachbegriffe in deutschen Sätzen testen (das Modell `fr-de` enthält kein Englisch). Bei Bedarf
+- [ ] Englische Fachbegriffe in deutschen Sätzen testen (laut Hersteller bleiben einzelne
+      englische Wörter im Paket `fr-de` erhalten). Bei Bedarf
       `tinyasr_file_set_context` anbinden, um eigene Begriffe zu bevorzugen.
 
 ### Ideen (nicht beauftragt, vorher abstimmen)
 - [ ] TinyASR auch in `assistent` anbieten. Dort läuft Whisper `base` (21,5 % Fehlerrate laut Hersteller).
-- [ ] Fertige Bibliotheken bereitstellen, damit niemand Rust installieren muss.
+- [ ] Rust überflüssig machen: entweder eigene fertige Bibliotheken bereitstellen oder auf das Python-Paket
+      [aioasr](https://pypi.org/project/aioasr/) umsteigen. Es bringt TinyASR fertig für Windows, Linux und macOS mit und
+      lädt Modelle selbst. Stand 31.12.2026 ist es wenige Tage alt, Beta und ein Einzelprojekt. Vorher klären: Audio
+      direkt aus dem Speicher möglich? Sprachen auf de/en einschränkbar?
 - [ ] PyTorch und Whisper nicht installieren, wenn nur TinyASR genutzt wird.
 
 ## Hinweise für die Weiterarbeit
@@ -54,7 +62,9 @@ genauer ist (Wortfehlerrate Deutsch, FLEURS, Herstellerangabe: 3,9 % gegenüber 
   `requirements.txt` ist UTF-16. Einrückung in Python: 2 Leerzeichen, Namen in camelCase.
 - **TinyASR aktualisieren:** `COMMIT` in `setupTinyAsr.py` ändern. Ändert sich dabei die API-Version, die Signaturen
   mit `include/tinyasr.h` abgleichen und `API_VERSION` in `tinyAsrEngine.py` anpassen.
-- **Sprache:** TinyASR erkennt genau eine Sprache pro Lauf und braucht 16 kHz, mono, float32 in [-1, 1].
+- **Sprache:** TinyASR braucht pro Lauf genau eine Sprache, `tinylid` nennt sie nur. Das Paket wählt `findPack()` anhand
+  des Dateinamens (`fr-de.tzf`), alle Pakete werden beim Start geladen.
+- **Audio:** TinyASR und `tinylid` brauchen 16 kHz, mono, float32 in [-1, 1].
 - **Schnelltest ohne Mikrofon** (in `src`, Pfad zu Python je nach System):
   `../.venv/bin/python -c "from tinyAsrEngine import TinyAsrEngine; TinyAsrEngine(); print('OK')"`
 

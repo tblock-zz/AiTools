@@ -53,7 +53,7 @@ rustup default stable
 cargo --version
 ```
 
-Nötig ist Version 1.85 oder neuer. Ist sie älter: `rustup update stable`.
+Nötig ist Version 1.87 oder neuer. Ist sie älter: `rustup update stable`.
 
 ### 4. Projekt holen
 
@@ -94,8 +94,8 @@ Blockiert PowerShell das Skript, vorher `Set-ExecutionPolicy -Scope Process -Exe
 .venv\Scripts\python src\setupTinyAsr.py
 ```
 
-Am Ende steht „TinyASR ist eingerichtet“. Im Ordner `tinyasr` liegen dann `tinyasr.dll`, `fr-de.tzf` und
-`silero_vad.onnx`.
+Am Ende steht „TinyASR ist eingerichtet“. Im Ordner `tinyasr` liegen dann `tinyasr.dll`,
+`fr-de.tzf` (Deutsch), `en-ru-uk.tzf` (Englisch), `tinylid.bin` (Spracherkennung) und `silero_vad.onnx`.
 
 ### 8. Prüfen und starten
 
@@ -109,6 +109,23 @@ cd ..
 Erscheint `OK` und danach „Bereit.“, ist alles eingerichtet: **Strg links + Alt links + Strg rechts** halten,
 sprechen, loslassen.
 
+## Sprachen einstellen
+
+In `src/speechToText.py`:
+
+```python
+TINYASR_LANGUAGES = ["de", "en"]
+```
+
+- **Mehrere Sprachen:** `tinylid` erkennt bei jeder Aufnahme die Sprache, danach wird das passende Paket benutzt.
+  Die erste Sprache ist die Hauptsprache und gilt, wenn die Erkennung unsicher ist.
+- **Eine Sprache:** `["de"]` schaltet die Erkennung ab.
+- **Weitere Sprachen:** zuerst alle Pakete holen, z. B. `.venv\Scripts\python src\setupTinyAsr.py de en fr`,
+  dann die Liste ergänzen.
+
+Pro Aufnahme gilt eine Sprache. Einzelne englische Wörter in einem deutschen Satz soll das deutsche Paket laut
+Hersteller übernehmen.
+
 ## Linux (Debian/Ubuntu)
 
 ```bash
@@ -120,7 +137,7 @@ python3 --version        # 3.11 oder neuer
 # 2. Rust (Vorgaben bestätigen)
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
-cargo --version          # 1.85 oder neuer
+cargo --version          # 1.87 oder neuer
 
 # 3. Projekt
 git clone https://github.com/tblock-zz/AiTools.git
@@ -151,7 +168,8 @@ Unter Wayland können globale Tastenkürzel eingeschränkt sein.
 | `edition2024 is required` oder ähnlich | Rust ist zu alt: `rustup update stable`. |
 | `TinyASR ist nicht eingerichtet` | `setupTinyAsr.py` ausführen (Schritt 7). |
 | `TinyASR-Version … statt 10` | `setupTinyAsr.py` erneut ausführen. |
-| `this model does not have the language given` | `TINYASR_LANGUAGE` muss `"de"` oder `"fr"` sein. |
+| `es fehlt: Sprachpaket für …` | `setupTinyAsr.py` mit allen gewünschten Sprachen ausführen, siehe „Sprachen einstellen“. |
+| Falsche Sprache erkannt | Nur die Sprachen eintragen, die du wirklich sprichst, oder nur eine: `["de"]`. |
 | `Fehler im Mikrofon-Thread` | Mikrofon anschließen. Unter Windows: Einstellungen > Datenschutz und Sicherheit > Mikrofon, Zugriff für Desktop-Apps erlauben. |
 
 **Zurück zu Whisper:** `ENGINE = "whisper"` setzen. Rust und die C++ Build Tools werden nur zum Bauen gebraucht und

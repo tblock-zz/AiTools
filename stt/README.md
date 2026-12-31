@@ -148,7 +148,8 @@ I am using an ASUS Ascent DX10, so Blackwell architecture. Therefore I have curr
    ```
 
    - **`whisper`**: Best accuracy, recommended with an NVIDIA GPU. `DEVICE = "auto"` uses CUDA when available and otherwise the CPU.
-   - **`tinyasr`**: [TinyASR](https://github.com/dkaraush/tinyasr) runs on the CPU only, with a model of about 35 MB and about 100 MB RAM. Recommended without a GPU. It recognizes one language per run (`TINYASR_LANGUAGE`, `"de"` or `"fr"`); the model does not include English, so English terms may be recognized less reliably.
+   - **`tinyasr`**: [TinyASR](https://github.com/dkaraush/tinyasr) runs on the CPU only, with language packs of about 35 MB each. Recommended without a GPU.
+   - **Languages**: `TINYASR_LANGUAGES = ["de", "en"]` lists the languages you speak, main language first. With several languages, `tinylid` detects the language of each recording and the matching pack is used; if the result is uncertain, the main language is used. With a single entry, e.g. `["de"]`, detection is off. All listed packs are loaded at startup. Whisper always detects the language itself.
 
    Step-by-step instructions in German, including Rust: [INSTALL_TINYASR.md](INSTALL_TINYASR.md). Open tasks: [TODO.md](TODO.md).
 
@@ -160,6 +161,8 @@ I am using an ASUS Ascent DX10, so Blackwell architecture. Therefore I have curr
    ```bash
    .venv/bin/python src/setupTinyAsr.py
    ```
+
+   This installs German and English. For other languages, pass all codes, e.g. `setupTinyAsr.py de en fr`, and add them to `TINYASR_LANGUAGES`.
 
    The library and models are stored in `tinyasr/` (not tracked by git).
 

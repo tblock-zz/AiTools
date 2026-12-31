@@ -13,14 +13,14 @@ FS = 16000
 ENGINE = "whisper"  # "whisper" oder "tinyasr" (nur CPU, vorher src/setupTinyAsr.py ausführen)
 MODEL_SIZE = "large-v3"  # nur Whisper
 DEVICE = "auto"  # nur Whisper: "auto", "cuda" oder "cpu"
-TINYASR_LANGUAGE = "de"  # nur TinyASR: "de" oder "fr"
+TINYASR_LANGUAGES = ["de", "en"]  # nur TinyASR: Hauptsprache zuerst; bei mehreren automatische Erkennung
 COMPUTE_TYPE = "int8"  # int8 für CPU/geringeren RAM, float16 für GPU
 #-------------------------------------------------------------------------------
 def loadEngine():
   """Lädt die gewählte Engine und liefert eine Funktion: Audio (float32, 16 kHz) -> Text"""
   if ENGINE == "tinyasr":
     from tinyAsrEngine import TinyAsrEngine
-    return TinyAsrEngine(TINYASR_LANGUAGE).transcribe
+    return TinyAsrEngine(TINYASR_LANGUAGES).transcribe
   if ENGINE == "whisper":
     import torch
     import whisper
