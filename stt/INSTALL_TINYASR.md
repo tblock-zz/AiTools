@@ -3,7 +3,8 @@
 Diese Anleitung richtet das Diktier-Tool mit TinyASR ein, also der Spracherkennung, die nur die CPU braucht.
 Für Whisper ist nichts davon nötig, dafür reicht die [README](README.md).
 
-> **Stand:** Der Bau von TinyASR wurde unter Linux getestet. Die Windows-Schritte sind noch nicht getestet.
+> **Stand:** Der Bau von TinyASR wurde unter Linux getestet. Das Tool selbst lief mit Windows-Python und einer
+> Windows-DLL unter Wine. Die Installationsschritte sind unter echtem Windows noch nicht getestet.
 
 Du brauchst: Internetzugang und einige GB freien Speicherplatz (die C++ Build Tools und PyTorch sind groß).
 
