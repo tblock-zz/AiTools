@@ -1,8 +1,6 @@
 import os
 import sounddevice as sd
 import numpy as np
-import scipy.io.wavfile as wav
-import whisper
 from pynput import keyboard
 from pynput.keyboard import Controller
 import threading
@@ -12,9 +10,26 @@ import sys
 # Konfiguration
 HOTKEY_KEYS = {keyboard.Key.ctrl_l, keyboard.Key.alt_l, keyboard.Key.ctrl_r}
 FS = 16000
-MODEL_SIZE = "large-v3"
-DEVICE = "cuda"  # oder "cuda" für GPU
+ENGINE = "whisper"  # "whisper" oder "tinyasr" (nur CPU, vorher src/setupTinyAsr.py ausführen)
+MODEL_SIZE = "large-v3"  # nur Whisper
+DEVICE = "auto"  # nur Whisper: "auto", "cuda" oder "cpu"
+TINYASR_LANGUAGE = "de"  # nur TinyASR: "de" oder "fr"
 COMPUTE_TYPE = "int8"  # int8 für CPU/geringeren RAM, float16 für GPU
+#-------------------------------------------------------------------------------
+def loadEngine():
+  """Lädt die gewählte Engine und liefert eine Funktion: Audio (float32, 16 kHz) -> Text"""
+  if ENGINE == "tinyasr":
+    from tinyAsrEngine import TinyAsrEngine
+    return TinyAsrEngine(TINYASR_LANGUAGE).transcribe
+  if ENGINE == "whisper":
+    import torch
+    import whisper
+    device = DEVICE
+    if device == "auto":
+      device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = whisper.load_model(MODEL_SIZE, device)
+    return lambda audio: model.transcribe(audio, fp16=(device != "cpu"))["text"]
+  raise ValueError(f'Unbekannte ENGINE "{ENGINE}", erlaubt sind "whisper" und "tinyasr".')
 #-------------------------------------------------------------------------------
 class SttTool:
   #---------------------------------------------------------------------------
@@ -23,7 +38,7 @@ class SttTool:
     self.currentKeys = set()
     self.recording = False
     self.audioData = []
-    self.model = whisper.load_model(MODEL_SIZE, DEVICE)
+    self.transcribe = loadEngine()
     self.running = True
     self.lock = threading.Lock()  # Lock für Thread-Sicherheit
     self.level_line_active = False
@@ -55,25 +70,18 @@ class SttTool:
   #---------------------------------------------------------------------------
   def processAudio(self, data):
     """Hintergrund-Thread für KI-Verarbeitung"""
-    tempFile = f"temp_{int(time.time())}.wav"
-    try:
-      fullAudio = np.concatenate(data, axis=0)
-      wav.write(tempFile, FS, fullAudio)
-      #audio = whisper.load_audio(tempFile)
-      result = self.model.transcribe(tempFile)
-      text = result["text"].strip()
-        
-      if text:
-        self.typeText(text)
-      else:
-        # Falls kein Text erkannt wurde
-        with self.lock:
-          # Gesamte Zeile leeren (2K)
-          sys.stdout.write('\r\033[2K\n')
-          sys.stdout.flush()
-    finally:
-      if os.path.exists(tempFile):
-        os.remove(tempFile)
+    # int16-Aufnahme direkt im Speicher nach float32 [-1, 1] wandeln
+    audio = np.concatenate(data, axis=0).flatten().astype(np.float32) / 32768.0
+    text = self.transcribe(audio).strip()
+
+    if text:
+      self.typeText(text)
+    else:
+      # Falls kein Text erkannt wurde
+      with self.lock:
+        # Gesamte Zeile leeren (2K)
+        sys.stdout.write('\r\033[2K\n')
+        sys.stdout.flush()
   #---------------------------------------------------------------------------
   def drawLevel(self, data):
     """Zeichnet eine einfache Pegelanzeige in die Konsole"""

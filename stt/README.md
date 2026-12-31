@@ -139,6 +139,28 @@ I am using an ASUS Ascent DX10, so Blackwell architecture. Therefore I have curr
    pip install -r requirementsLinux.txt
    ```
 
+### Speech Engine: Whisper or TinyASR
+
+   Select the engine at the top of `src/speechToText.py`:
+
+   ```python
+   ENGINE = "whisper"   # default; or "tinyasr"
+   ```
+
+   - **`whisper`**: Best accuracy, recommended with an NVIDIA GPU. `DEVICE = "auto"` uses CUDA when available and otherwise the CPU.
+   - **`tinyasr`**: [TinyASR](https://github.com/dkaraush/tinyasr) runs on the CPU only, with a model of about 35 MB and about 100 MB RAM. Recommended without a GPU. It recognizes one language per run (`TINYASR_LANGUAGE`, `"de"` or `"fr"`); the model does not include English, so English terms may be recognized less reliably.
+
+   TinyASR must be built once. This requires `git` and [Rust](https://rustup.rs), on Windows also the Visual Studio C++ Build Tools. Run from the repository root:
+
+   ```powershell
+   .venv\Scripts\python src\setupTinyAsr.py
+   ```
+   ```bash
+   .venv/bin/python src/setupTinyAsr.py
+   ```
+
+   The library and models are stored in `tinyasr/` (not tracked by git).
+
 ### Usage
 
 1. **Start the tool**:
